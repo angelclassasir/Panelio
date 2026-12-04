@@ -19,8 +19,23 @@ uploaded straight to Cloudflare Pages on deploy.
 
 ```
 .
-├── index.html                  entry point
-├── src/                        TypeScript + CSS for the site
+├── index.html                  entry point, mounts #app
+├── src/
+│   ├── main.ts                 bootstrap and route rendering
+│   ├── router.ts               hash routes
+│   ├── api.ts                  manifest fetch, validation, lookups
+│   ├── types.ts                Manifest / Series / Chapter / Page
+│   ├── format.ts               Spanish labels (chapter, status, counts)
+│   ├── dom.ts                  small element builder
+│   ├── style.css               design tokens and all styles
+│   └── views/                  one module per screen
+│       ├── layout.ts           page chrome
+│       ├── home.ts             library
+│       ├── series.ts           series page
+│       ├── reader.ts           vertical reader
+│       ├── not-found.ts        404
+│       ├── states.ts           loading and error
+│       └── cover.ts            cover image with fallback
 ├── scripts/
 │   ├── build-manifest.mjs      scans content/, writes public/manifest.json
 │   └── optimize.mjs            incoming/ -> WebP pages in public/content/
@@ -39,6 +54,29 @@ uploaded straight to Cloudflare Pages on deploy.
 ├── dist/                       build output (gitignored)
 ├── AGENTS.md                   permanent rules for agent sessions
 └── README.md
+```
+
+## Routes
+
+Hash routing, no dependencies:
+
+| Route                              | Screen                                                |
+| ---------------------------------- | ----------------------------------------------------- |
+| `#/`                               | Library: every series with its cover and title         |
+| `#/s/<series-slug>`                | Series: cover, title, description and chapter list     |
+| `#/s/<series-slug>/<chapter-slug>` | Reader: vertical pages plus previous / next chapter    |
+| anything else                      | 404 screen with a link back home                       |
+
+`/manifest.json` is fetched once per session and validated at runtime. The
+reader keeps the real page width and height on every image, so the layout does
+not jump while pages load.
+
+## Development
+
+```bash
+npm run dev      # regenerates the manifest, starts Vite
+npm run build    # regenerates the manifest, type-checks, builds dist/
+npm run preview  # serves the built dist/
 ```
 
 ## Adding a chapter
@@ -84,7 +122,7 @@ Updated: 2026-12-04
 | ----- | -------------------------------------------------- | ------------------------------- |
 | 0     | Planning and decisions                             | Done                            |
 | 1     | Scaffold, content pipeline, documentation          | **Done** — 2026-12-04           |
-| 2     | To be specified in its own phase brief             | Pending                         |
+| 2     | Base reader: hash routing, library, series, reader | **Done** — 2026-12-04           |
 | 3     | To be specified in its own phase brief             | Pending                         |
 | 4     | To be specified in its own phase brief             | Pending                         |
 | 5     | To be specified in its own phase brief             | Pending                         |

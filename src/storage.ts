@@ -1,14 +1,40 @@
 /**
- * Storage adapter. Swappable later (e.g. IndexedDB or remote sync) by replacing
- * this object; the rest of the app only uses `storage.get` / `storage.set`.
+ * Storage adapter.
  *
- * localStorage is probed once. When it is unavailable (private mode, disabled,
- * quota errors) values are kept in memory for the session instead of throwing.
+ * Everything the app persists goes through this object, so replacing the
+ * backend (IndexedDB, remote sync, encrypted store, ...) only requires editing
+ * this file: `storage.get`, `storage.set` and `storage.remove` are the contract.
+ *
+ * The default implementation uses `localStorage` and falls back to an in-memory
+ * map when it is unavailable (private mode, blocked cookies) or full. In that
+ * case a warning is emitted once so the UI can tell the reader that progress
+ * will not survive a reload.
  */
 const PREFIX = "panelio:";
 const memory = new Map<string, string>();
 
 let backend: Storage | null | undefined;
+let warned = false;
+const warningListeners = new Set<() => void>();
+
+function notifyFailure(): void {
+  if (warned) return;
+  warned = true;
+  for (const listener of warningListeners) listener();
+}
+
+/** Calls `listener` once when storage stops working. Returns an unsubscribe function. */
+export function onStorageWarning(listener: () => void): () => void {
+  if (warned) {
+    listener();
+    return () => undefined;
+  }
+
+  warningListeners.add(listener);
+  return () => {
+    warningListeners.delete(listener);
+  };
+}
 
 function getBackend(): Storage | null {
   if (backend !== undefined) return backend;
@@ -20,6 +46,7 @@ function getBackend(): Storage | null {
     backend = window.localStorage;
   } catch {
     backend = null;
+    notifyFailure();
   }
 
   return backend;
@@ -43,6 +70,7 @@ function writeRaw(key: string, value: string): void {
       store.setItem(key, value);
       return;
     } catch {
+      notifyFailure();
       // Fall through to memory so the session keeps working.
     }
   }
@@ -55,15 +83,18 @@ function removeRaw(key: string): void {
     try {
       store.removeItem(key);
     } catch {
-      // Ignore: nothing else to clean up.
+      // Nothing else to clean up.
     }
   }
   memory.delete(key);
 }
 
 export interface StorageAdapter {
+  /** Reads a JSON value, returning `fallback` when missing or unreadable. */
   get<T>(key: string, fallback: T): T;
+  /** Serializes and stores a value. Never throws. */
   set(key: string, value: unknown): void;
+  /** Removes a value. Never throws. */
   remove(key: string): void;
 }
 

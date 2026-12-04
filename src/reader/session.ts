@@ -5,22 +5,33 @@ import {
   saveSeriesProgress,
   type SeriesProgress,
 } from "../progress";
-import { updateSettings } from "../settings";
+import { getSettings, updateSettings } from "../settings";
 import type { Chapter, Series } from "../types";
 import { clamp, throttle } from "../util";
 import { createSettingsDialog, createShortcutsDialog } from "../views/dialogs";
-import { chapterSection, createReaderView } from "../views/reader";
+import { chapterContent, chapterSection, createReaderView } from "../views/reader";
 
 /** Line (px from the top) used to decide which page is being read. */
 const REFERENCE_LINE = 140;
 /** Loads the next chapter while the sentinel is still this far away. */
 const PREFETCH_MARGIN = "1500px 0px 1500px 0px";
 const SCROLL_STEP = 140;
+/** Chapters this many viewports above the reader get emptied to a spacer. */
+const COLLAPSE_AFTER = 3;
+/** Chapters this close above the reader are rebuilt. */
+const RESTORE_WITHIN = 2;
 
 export interface ReaderSession {
   element: HTMLElement;
   start(): void;
   destroy(): void;
+}
+
+interface LoadedChapter {
+  chapter: Chapter;
+  section: HTMLElement;
+  seriesIndex: number;
+  showDivider: boolean;
 }
 
 interface Position {
@@ -36,16 +47,23 @@ export function createReaderSession(
   options: { resume: boolean },
 ): ReaderSession {
   const view = createReaderView(series, initialChapter);
-  const loaded: Chapter[] = [initialChapter];
-  const sections: HTMLElement[] = [];
+  const loaded: LoadedChapter[] = [];
+  const collapsed = new Set<HTMLElement>();
 
-  const firstSection = chapterSection(initialChapter, false);
+  const firstSection = chapterSection(series, initialChapter, initialIndex, false);
   view.pages.insertBefore(firstSection, view.sentinel);
-  sections.push(firstSection);
+  loaded.push({
+    chapter: initialChapter,
+    section: firstSection,
+    seriesIndex: initialIndex,
+    showDivider: false,
+  });
 
   const settingsDialog = createSettingsDialog((patch) => updateSettings(patch));
   const helpDialog = createShortcutsDialog();
   view.element.append(settingsDialog, helpDialog);
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   let currentSection = 0;
   let armed = true;
@@ -66,21 +84,24 @@ export function createReaderSession(
     const position = readPosition();
     if (!position) return;
 
-    const chapter = loaded[position.sectionIndex];
-    if (!chapter) return;
+    const entry = loaded[position.sectionIndex];
+    if (!entry) return;
 
     saveSeriesProgress(series.slug, {
-      chapter: chapter.slug,
+      chapter: entry.chapter.slug,
       page: position.page,
       offset: position.offset,
     });
   }, 500);
+
+  const prune = throttle(pruneSections, 400);
 
   function isLastChapterLoaded(): boolean {
     return initialIndex + loaded.length >= series.chapters.length;
   }
 
   function showEnd(): void {
+    view.showLoadError(false);
     view.endNote.hidden = false;
     observer.disconnect();
   }
@@ -88,45 +109,52 @@ export function createReaderSession(
   function appendNextChapter(): void {
     if (destroyed || !armed) return;
 
-    const next = series.chapters[initialIndex + loaded.length];
+    const seriesIndex = initialIndex + loaded.length;
+    const next = series.chapters[seriesIndex];
     if (!next) {
       showEnd();
       return;
     }
 
-    const section = chapterSection(next, true);
-    view.pages.insertBefore(section, view.sentinel);
-    loaded.push(next);
-    sections.push(section);
-    armed = false;
+    try {
+      if (next.pages.length === 0) throw new Error("Capítulo sin páginas");
 
-    if (isLastChapterLoaded()) showEnd();
-    scheduleUpdate();
+      const section = chapterSection(series, next, seriesIndex, true);
+      view.pages.insertBefore(section, view.sentinel);
+      loaded.push({ chapter: next, section, seriesIndex, showDivider: true });
+      armed = false;
+      view.showLoadError(false);
+
+      if (isLastChapterLoaded()) showEnd();
+      scheduleUpdate();
+    } catch {
+      view.showLoadError(true);
+    }
   }
 
   function readPosition(): Position | null {
-    if (sections.length === 0) return null;
+    if (loaded.length === 0) return null;
 
     let sectionIndex = 0;
-    for (let index = 0; index < sections.length; index += 1) {
-      const section = sections[index];
-      if (section && section.getBoundingClientRect().top <= REFERENCE_LINE) {
+    for (let index = 0; index < loaded.length; index += 1) {
+      const entry = loaded[index];
+      if (entry && entry.section.getBoundingClientRect().top <= REFERENCE_LINE) {
         sectionIndex = index;
       }
     }
 
-    const section = sections[sectionIndex];
-    if (!section) return null;
+    const entry = loaded[sectionIndex];
+    if (!entry) return null;
 
-    const images = section.querySelectorAll<HTMLImageElement>("img.reader-page");
+    const frames = entry.section.querySelectorAll<HTMLElement>(".page-frame");
     let page = 0;
     let offset = 0;
 
-    for (let index = 0; index < images.length; index += 1) {
-      const image = images[index];
-      if (!image) continue;
+    for (let index = 0; index < frames.length; index += 1) {
+      const pageFrame = frames[index];
+      if (!pageFrame) continue;
 
-      const rect = image.getBoundingClientRect();
+      const rect = pageFrame.getBoundingClientRect();
       if (rect.top <= REFERENCE_LINE) {
         page = index;
         offset = rect.height > 0 ? clamp((REFERENCE_LINE - rect.top) / rect.height, 0, 1) : 0;
@@ -153,21 +181,27 @@ export function createReaderSession(
   }
 
   function update(): void {
-    const position = readPosition();
+    let position = readPosition();
     if (!position) return;
 
-    const chapter = loaded[position.sectionIndex];
-    if (!chapter) return;
+    let entry = loaded[position.sectionIndex];
+    if (entry && collapsed.has(entry.section)) {
+      expand(entry);
+      position = readPosition() ?? position;
+      entry = loaded[position.sectionIndex];
+    }
+    if (!entry) return;
 
     if (position.sectionIndex !== currentSection) {
       currentSection = position.sectionIndex;
-      view.setChapterLabel(chapterLabel(chapter.slug));
-      document.title = `${chapterLabel(chapter.slug)} · ${series.title} — Panelio`;
-      syncHash(chapter);
-      updateNav(initialIndex + position.sectionIndex);
+      view.setChapterLabel(chapterLabel(entry.chapter.slug));
+      document.title = `${chapterLabel(entry.chapter.slug)} · ${series.title} — Panelio`;
+      syncHash(entry.chapter);
+      updateNav(entry.seriesIndex);
     }
 
     persist();
+    prune();
   }
 
   function scheduleUpdate(): void {
@@ -194,8 +228,72 @@ export function createReaderSession(
     return rect.top <= window.innerHeight + 1500;
   }
 
-  function goToChapter(sectionOffset: number): void {
-    const target = series.chapters[initialIndex + sectionOffset];
+  function collapse(entry: LoadedChapter): void {
+    if (collapsed.has(entry.section)) return;
+
+    const height = entry.section.offsetHeight;
+    entry.section.style.height = `${height}px`;
+    entry.section.replaceChildren();
+    entry.section.dataset.collapsed = "true";
+    entry.section.setAttribute("aria-hidden", "true");
+    collapsed.add(entry.section);
+  }
+
+  function expand(entry: LoadedChapter): void {
+    if (!collapsed.has(entry.section)) return;
+
+    const before = entry.section.offsetHeight;
+    entry.section.style.height = "";
+    entry.section.removeAttribute("aria-hidden");
+    entry.section.dataset.collapsed = "false";
+    entry.section.replaceChildren(
+      ...chapterContent(series, entry.chapter, entry.showDivider),
+    );
+    collapsed.delete(entry.section);
+
+    const after = entry.section.offsetHeight;
+    if (after !== before) {
+      window.scrollTo(0, window.scrollY + after - before);
+    }
+  }
+
+  function pruneSections(): void {
+    if (destroyed || loaded.length < 2) return;
+
+    const viewportTop = window.scrollY;
+    const viewportHeight = window.innerHeight;
+
+    const states = loaded.map((entry, index) => {
+      const rect = entry.section.getBoundingClientRect();
+      return {
+        entry,
+        index,
+        bottom: rect.top + viewportTop + rect.height,
+        isCollapsed: collapsed.has(entry.section),
+      };
+    });
+
+    for (const state of states) {
+      if (state.isCollapsed) {
+        if (
+          state.index === currentSection ||
+          state.bottom > viewportTop - viewportHeight * RESTORE_WITHIN
+        ) {
+          expand(state.entry);
+        }
+        continue;
+      }
+
+      if (state.index === currentSection) continue;
+
+      if (state.bottom < viewportTop - viewportHeight * COLLAPSE_AFTER) {
+        collapse(state.entry);
+      }
+    }
+  }
+
+  function goToChapter(offset: number): void {
+    const target = series.chapters[initialIndex + currentSection + offset];
     if (target) window.location.hash = chapterHref(series.slug, target.slug);
   }
 
@@ -230,15 +328,18 @@ export function createReaderSession(
       case " ":
       case "Spacebar":
         event.preventDefault();
-        window.scrollBy({ top: event.shiftKey ? -pageStep : pageStep, behavior: "smooth" });
+        window.scrollBy({
+          top: event.shiftKey ? -pageStep : pageStep,
+          behavior: reducedMotion.matches ? "auto" : "smooth",
+        });
         break;
       case "n":
       case "N":
-        goToChapter(currentSection + 1);
+        goToChapter(1);
         break;
       case "p":
       case "P":
-        goToChapter(currentSection - 1);
+        goToChapter(-1);
         break;
       case "Escape":
         window.location.hash = seriesHref(series.slug);
@@ -250,6 +351,13 @@ export function createReaderSession(
     }
   }
 
+  function onPagesClick(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Element && target.closest("a, button")) return;
+    if (!getSettings().tapToHideBar) return;
+    view.toggleBar();
+  }
+
   function onPageHide(): void {
     persist.flush();
   }
@@ -259,16 +367,16 @@ export function createReaderSession(
   }
 
   function restore(progress: SeriesProgress): void {
-    const section = sections[0];
-    if (!section) return;
+    const entry = loaded[0];
+    if (!entry) return;
 
-    const images = section.querySelectorAll<HTMLImageElement>("img.reader-page");
-    if (images.length === 0) return;
+    const frames = entry.section.querySelectorAll<HTMLElement>(".page-frame");
+    if (frames.length === 0) return;
 
-    const image = images[clamp(progress.page, 0, images.length - 1)];
-    if (!image) return;
+    const pageFrame = frames[clamp(progress.page, 0, frames.length - 1)];
+    if (!pageFrame) return;
 
-    const rect = image.getBoundingClientRect();
+    const rect = pageFrame.getBoundingClientRect();
     const barHeight = view.bar.getBoundingClientRect().height;
     const top = window.scrollY + rect.top + rect.height * progress.offset - barHeight - 8;
     window.scrollTo(0, Math.max(0, top));
@@ -289,6 +397,11 @@ export function createReaderSession(
 
     view.settingsButton.addEventListener("click", () => openDialog(settingsDialog));
     view.helpButton.addEventListener("click", () => openDialog(helpDialog));
+    view.loadErrorRetry.addEventListener("click", () => {
+      armed = true;
+      appendNextChapter();
+    });
+    view.pages.addEventListener("click", onPagesClick);
 
     if (!isLastChapterLoaded()) observer.observe(view.sentinel);
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -312,12 +425,14 @@ export function createReaderSession(
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("pagehide", onPageHide);
     document.removeEventListener("visibilitychange", onVisibilityChange);
+    view.pages.removeEventListener("click", onPagesClick);
 
     if (frame !== 0) {
       cancelAnimationFrame(frame);
       frame = 0;
     }
     persist.cancel();
+    prune.cancel();
 
     if (settingsDialog.open) settingsDialog.close();
     if (helpDialog.open) helpDialog.close();

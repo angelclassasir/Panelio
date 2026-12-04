@@ -2,6 +2,7 @@ import { el } from "../dom";
 import { chapterLabel } from "../format";
 import { seriesHref } from "../links";
 import type { Chapter, Series } from "../types";
+import { createPageFrame } from "./pages";
 
 export interface ReaderView {
   element: HTMLElement;
@@ -11,8 +12,11 @@ export interface ReaderView {
   endNote: HTMLElement;
   settingsButton: HTMLButtonElement;
   helpButton: HTMLButtonElement;
+  loadErrorRetry: HTMLButtonElement;
   setChapterLabel(label: string): void;
   setNav(prevHref: string | null, nextHref: string | null): void;
+  showLoadError(visible: boolean): void;
+  toggleBar(): boolean;
 }
 
 function applyNavLink(link: HTMLAnchorElement, href: string | null): void {
@@ -30,31 +34,40 @@ function applyNavLink(link: HTMLAnchorElement, href: string | null): void {
   link.setAttribute("tabindex", "-1");
 }
 
-/** Builds one chapter block: optional divider, then its pages. */
-export function chapterSection(chapter: Chapter, showDivider: boolean): HTMLElement {
-  const section = el("section", {
-    class: "reader-chapter-section",
-    "data-chapter": chapter.slug,
-  });
+/** Inner content of a chapter: optional divider, then page frames. */
+export function chapterContent(
+  series: Series,
+  chapter: Chapter,
+  showDivider: boolean,
+): HTMLElement[] {
+  const nodes: HTMLElement[] = [];
 
   if (showDivider) {
-    section.append(el("div", { class: "chapter-divider" }, el("span", {}, chapterLabel(chapter.slug))));
+    nodes.push(
+      el("div", { class: "chapter-divider" }, el("span", {}, chapterLabel(chapter.slug))),
+    );
   }
 
   chapter.pages.forEach((page, index) => {
-    section.append(
-      el("img", {
-        class: "reader-page",
-        src: page.path,
-        alt: `Página ${index + 1} de ${chapter.pages.length}`,
-        width: page.width,
-        height: page.height,
-        loading: "lazy",
-        decoding: "async",
-      }),
-    );
+    nodes.push(createPageFrame(page, chapter, series, index));
   });
 
+  return nodes;
+}
+
+export function chapterSection(
+  series: Series,
+  chapter: Chapter,
+  seriesIndex: number,
+  showDivider: boolean,
+): HTMLElement {
+  const section = el("section", {
+    class: "reader-chapter-section",
+    "data-chapter": chapter.slug,
+    "data-index": seriesIndex,
+  });
+
+  section.append(...chapterContent(series, chapter, showDivider));
   return section;
 }
 
@@ -62,8 +75,24 @@ export function createReaderView(series: Series, chapter: Chapter): ReaderView {
   document.title = `${chapterLabel(chapter.slug)} · ${series.title} — Panelio`;
 
   const chapterLabelEl = el("span", { class: "reader-chapter" }, chapterLabel(chapter.slug));
+  const liveRegion = el("div", {
+    class: "sr-only",
+    "aria-live": "polite",
+    "aria-atomic": "true",
+  });
+  liveRegion.textContent = chapterLabel(chapter.slug);
+
   const pages = el("div", { class: "reader-pages" });
   const sentinel = el("div", { class: "reader-sentinel", "aria-hidden": "true" });
+
+  const loadErrorRetry = el("button", { class: "button", type: "button" }, "Reintentar");
+  const loadError = el(
+    "div",
+    { class: "reader-load-error", role: "alert", hidden: true },
+    el("p", {}, "No se pudo cargar el capítulo siguiente."),
+    loadErrorRetry,
+  );
+
   const endNote = el(
     "div",
     { class: "reader-end", hidden: true },
@@ -71,7 +100,7 @@ export function createReaderView(series: Series, chapter: Chapter): ReaderView {
     el("a", { class: "button", href: seriesHref(series.slug) }, "Volver a la serie"),
   );
 
-  pages.append(sentinel, endNote);
+  pages.append(sentinel, loadError, endNote);
 
   const settingsButton = el(
     "button",
@@ -103,7 +132,11 @@ export function createReaderView(series: Series, chapter: Chapter): ReaderView {
     { class: "reader-bar" },
     el(
       "a",
-      { class: "reader-back", href: seriesHref(series.slug) },
+      {
+        class: "reader-back",
+        href: seriesHref(series.slug),
+        "aria-label": `Volver a ${series.title}`,
+      },
       el("span", { class: "reader-back-arrow", "aria-hidden": "true" }, "←"),
       el("span", { class: "reader-series" }, series.title),
     ),
@@ -126,6 +159,7 @@ export function createReaderView(series: Series, chapter: Chapter): ReaderView {
         centerLink,
         nextLink,
       ),
+      liveRegion,
     ),
   );
 
@@ -136,6 +170,8 @@ export function createReaderView(series: Series, chapter: Chapter): ReaderView {
 
   setNav(null, null);
 
+  let barHidden = false;
+
   return {
     element,
     bar,
@@ -144,9 +180,21 @@ export function createReaderView(series: Series, chapter: Chapter): ReaderView {
     endNote,
     settingsButton,
     helpButton,
+    loadErrorRetry,
     setChapterLabel(label: string): void {
       chapterLabelEl.textContent = label;
+      liveRegion.textContent = label;
     },
     setNav,
+    showLoadError(visible: boolean): void {
+      loadError.hidden = !visible;
+    },
+    toggleBar(): boolean {
+      barHidden = !barHidden;
+      element.classList.toggle("is-bar-hidden", barHidden);
+      bar.toggleAttribute("inert", barHidden);
+      bar.setAttribute("aria-hidden", String(barHidden));
+      return barHidden;
+    },
   };
 }

@@ -4,6 +4,9 @@ node_modules/
 # Build output
 dist/
 
+# Local dev tooling (headless browser checks)
+scripts/dev/
+
 # Local-only content: artwork never enters the repo
 incoming/
 public/content/*

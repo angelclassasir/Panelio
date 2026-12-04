@@ -4,16 +4,19 @@ import { consumeResume } from "./progress";
 import { createReaderSession, type ReaderSession } from "./reader/session";
 import { parseRoute, startRouter } from "./router";
 import { initSettings } from "./settings";
+import { onStorageWarning } from "./storage";
 import type { Manifest } from "./types";
 import { renderHome } from "./views/home";
 import { renderNotFound } from "./views/not-found";
 import { renderSeries } from "./views/series";
 import { errorView, loadingView } from "./views/states";
+import { showStorageToast } from "./views/toast";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (!root) throw new Error("No se encontró el contenedor #app.");
 const app: HTMLElement = root;
 
+onStorageWarning(showStorageToast);
 initSettings();
 
 let renderId = 0;

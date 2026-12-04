@@ -22,8 +22,7 @@ function segmented(
   options: SegmentOption[],
   selected: string,
   onSelect: (value: string) => void,
-): HTMLElement {
-  return el(
+): HTMLElement {  return el(
     "div",
     { class: "segmented" },
     ...options.map((option) => {
@@ -40,6 +39,18 @@ function segmented(
       return el("label", { class: "segment" }, input, el("span", {}, option.label));
     }),
   );
+}
+
+function switchRow(
+  label: string,
+  checked: boolean,
+  onToggle: (checked: boolean) => void,
+): HTMLElement {
+  const input = el("input", { type: "checkbox" });
+  input.checked = checked;
+  input.addEventListener("change", () => onToggle(input.checked));
+
+  return el("label", { class: "switch" }, input, el("span", {}, label));
 }
 
 export function createSettingsDialog(onChange: (patch: Partial<Settings>) => void): HTMLDialogElement {
@@ -87,6 +98,14 @@ export function createSettingsDialog(onChange: (patch: Partial<Settings>) => voi
             const theme = THEME_OPTIONS.find((option) => option.value === value)?.value;
             if (theme) onChange({ theme });
           },
+        ),
+      ),
+      el(
+        "fieldset",
+        { class: "field" },
+        el("legend", {}, "Gestos"),
+        switchRow("Ocultar la barra al tocar el lector", settings.tapToHideBar, (checked) =>
+          onChange({ tapToHideBar: checked }),
         ),
       ),
       el("p", { class: "sheet-hint" }, "Los ajustes se guardan en este navegador."),

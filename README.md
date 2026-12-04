@@ -97,11 +97,37 @@ not jump while pages load.
 - **Shortcuts.** `J` / `K` or arrows scroll, `Space` advances a screen,
   `Shift + Space` goes back, `N` / `P` jump chapters, `Esc` returns to the
   series and `?` shows the help. Shortcuts are ignored while typing in an input.
+- **Tap to hide.** Tapping the page toggles the reader bar (disabled in the
+  `Aa` panel if you prefer it always visible).
+- **Long chapters.** Chapters that scroll far above the reader are emptied into
+  a spacer with their exact height and rebuilt when you come back, so a 100+
+  page series keeps the DOM small without moving the scroll position.
+- **Failures stay local.** A broken page is retried twice and then replaced by a
+  placeholder of the same height with a `Reintentar` button. A next chapter that
+  cannot be appended shows a retry notice without touching the current one.
 
-Storage is abstracted in `src/storage.ts` (get/set adapter), so it can be
-replaced later without touching the reader. Data lives under the `panelio:`
-prefix in `localStorage`, with an in-memory fallback when storage is
-unavailable.
+Storage is isolated behind `src/storage.ts` (`get` / `set` / `remove`). Swapping
+it for another backend (IndexedDB, remote sync, ...) only touches that file. Data
+lives under the `panelio:` prefix in `localStorage`; when storage is blocked or
+full the app keeps working in memory and shows a single discreet notice.
+
+## Accessibility
+
+- Native `<dialog>` panels (focus trapped and returned on close), `aria-label`
+  on every icon button and a visible `:focus-visible` ring.
+- Pages are announced as "Página N de Capítulo M, Serie"; chapter changes are
+  announced through a polite `aria-live` region.
+- Text and controls meet WCAG AA contrast in both themes.
+- `prefers-reduced-motion` removes the smooth scroll and CSS transitions.
+- Touch targets are at least 44 px and layouts respect `safe-area-inset` and
+  `100dvh` on phones.
+
+## Privacy
+
+- `noindex, nofollow` meta tag and `public/robots.txt` with `Disallow: /`.
+- `public/_headers` adds `X-Robots-Tag: noindex, nofollow` on every response,
+  `Cache-Control: no-cache` for `/manifest.json` and a one-year immutable cache
+  for `/content/*`.
 
 ## Development
 
@@ -110,6 +136,10 @@ npm run dev      # regenerates the manifest, starts Vite
 npm run build    # regenerates the manifest, type-checks, builds dist/
 npm run preview  # serves the built dist/
 ```
+
+Local end-to-end checks live in `scripts/dev/e2e.mjs` (gitignored). They drive
+headless Chrome against `npm run preview` and cover the reader, mobile layouts,
+accessibility, error states and the DOM limit.
 
 ## Adding a chapter
 
@@ -148,7 +178,7 @@ Nothing about the pages is stored on GitHub.
 
 ## Project status
 
-Updated: 2026-12-04
+Updated: 2026-12-05
 
 | Phase | Focus                                              | Status                          |
 | ----- | -------------------------------------------------- | ------------------------------- |
@@ -156,7 +186,7 @@ Updated: 2026-12-04
 | 1     | Scaffold, content pipeline, documentation          | **Done** — 2026-12-04           |
 | 2     | Base reader: hash routing, library, series, reader | **Done** — 2026-12-04           |
 | 3     | Continuous reading, progress, settings, shortcuts  | **Done** — 2026-12-04           |
-| 4     | To be specified in its own phase brief             | Pending                         |
+| 4     | Polish: mobile, a11y, errors, performance, privacy | **Done** — 2026-12-05           |
 | 5     | To be specified in its own phase brief             | Pending                         |
 | 6     | To be specified in its own phase brief             | Pending                         |
 

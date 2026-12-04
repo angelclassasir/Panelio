@@ -8,10 +8,11 @@ export type ThemeSetting = "dark" | "light" | "system";
 export interface Settings {
   width: ReaderWidth;
   theme: ThemeSetting;
+  tapToHideBar: boolean;
 }
 
 const KEY = "settings";
-const DEFAULT_SETTINGS: Settings = { width: 800, theme: "dark" };
+const DEFAULT_SETTINGS: Settings = { width: 800, theme: "dark", tapToHideBar: true };
 
 let current: Settings = DEFAULT_SETTINGS;
 let initialized = false;
@@ -64,6 +65,7 @@ function readSettings(): Settings {
   return {
     width: parseWidth(value.width),
     theme: parseTheme(value.theme),
+    tapToHideBar: typeof value.tapToHideBar === "boolean" ? value.tapToHideBar : DEFAULT_SETTINGS.tapToHideBar,
   };
 }
 

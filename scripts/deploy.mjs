@@ -14,8 +14,9 @@ import { runDeploy } from "./lib/deploy.mjs";
 const USAGE = [
   "Usage: npm run deploy [-- --dry-run] [--yes]",
   "",
-  "  --dry-run  runs every check and prints the wrangler command without uploading",
-  "  --yes      skips the confirmation prompt",
+  "  --dry-run  runs every check, prints the wrangler command and exits 0",
+  "             without asking for confirmation or uploading anything",
+  "  --yes      skips the confirmation prompt of a real deploy",
 ].join("\n");
 
 const args = process.argv.slice(2);

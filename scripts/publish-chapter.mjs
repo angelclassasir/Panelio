@@ -24,8 +24,9 @@ const USAGE = [
   "  <serie>     series folder in public/content/ (e.g. demo-series)",
   "  <capitulo>  chapter folder in public/content/<serie>/ (e.g. chapter-001)",
   "",
-  "  --dry-run   validates and builds, prints the wrangler command, uploads nothing",
-  "  --yes       skips the confirmation prompt",
+  "  --dry-run   validates and builds, prints the wrangler command, exits 0",
+  "              without asking for confirmation or uploading anything",
+  "  --yes       skips the confirmation prompt of a real deploy",
 ].join("\n");
 
 const args = process.argv.slice(2);

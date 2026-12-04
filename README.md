@@ -192,7 +192,7 @@ publishing. The Pages project name lives only in `scripts/config.mjs`
 
 ```bash
 npm run deploy                  # build + checks + confirmation + upload
-npm run deploy -- --dry-run     # all checks, prints the wrangler command only
+npm run deploy -- --dry-run     # all checks, prints the command, no prompt, no upload
 npm run deploy -- --yes         # skips the confirmation (use with care)
 ```
 
@@ -205,7 +205,9 @@ npm run deploy -- --yes         # skips the confirmation (use with care)
    refuses an empty content folder or chapters without pages;
 4. prints series / chapters / pages, file count and total `dist/` size, and
    warns above 18,000 files or when a file exceeds 20 MB (Pages limits);
-5. asks `s/N` and runs
+5. with `--dry-run`, prints the exact command, project, branch and directory
+   and exits 0 without asking or uploading;
+6. otherwise asks `s/N` and runs
    `wrangler pages deploy dist --project-name <project> --branch main`.
 
 Publishing a chapter:
@@ -220,7 +222,9 @@ npm run publish-chapter -- <serie> <capitulo>
 `publish-chapter` refuses to continue when the chapter folder is missing, a page
 is not `.webp`, or the numbering has gaps (`001.webp` ... `NNN.webp`). It then
 runs the deploy flow and, only after a successful upload, updates the "Project
-status" block and commits the README — never pushes.
+status" block and commits the README — never pushes. With `--dry-run` it
+validates, prints the command and exits 0 without asking, uploading or touching
+the README.
 
 Page files are served with a one-year immutable cache, so **never reuse a page
 name** for a different image. The optimizer keeps numbering after the existing

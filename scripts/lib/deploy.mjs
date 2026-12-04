@@ -239,7 +239,8 @@ export function deployCommand() {
 
 /**
  * Full deploy flow. Throws with a readable message when a check fails.
- * `--dry-run` runs every check, prints the wrangler command and stops.
+ * `--dry-run` runs every check, prints the wrangler command and stops: no
+ * prompt, no upload, exit code 0.
  */
 export async function runDeploy({ dryRun = false, yes = false, expect = null } = {}) {
   await checkSession();
@@ -259,18 +260,25 @@ export async function runDeploy({ dryRun = false, yes = false, expect = null } =
 
   printSummary(report);
 
+  const args = deployCommand();
+  const printable = `npx wrangler ${args.join(" ")}`;
+  const directory = `${path.relative(ROOT, DIST_DIR).split(path.sep).join("/")}/`;
+
+  if (dryRun) {
+    console.log("Comando que se ejecutaría:");
+    console.log(`  ${printable}`);
+    console.log("");
+    console.log(`Proyecto:   ${PAGES_PROJECT}`);
+    console.log(`Rama:       ${PAGES_BRANCH}`);
+    console.log(`Directorio: ${directory}`);
+    console.log("");
+    console.log("(dry-run) No se ha pedido confirmación y no se ha subido nada.");
+    return { cancelled: false, deployed: false, dryRun: true, report };
+  }
+
   if (!yes) {
     const ok = await confirm("¿Subir todo dist/ a Cloudflare Pages?");
     if (!ok) return { cancelled: true, deployed: false, report };
-  }
-
-  const args = deployCommand();
-  const printable = `npx wrangler ${args.join(" ")}`;
-
-  if (dryRun) {
-    console.log(`Comando: ${printable}`);
-    console.log("(dry-run) No se ha ejecutado wrangler ni se ha subido nada.");
-    return { cancelled: false, deployed: false, dryRun: true, report };
   }
 
   console.log(`Ejecutando: ${printable}\n`);

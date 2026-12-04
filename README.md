@@ -26,13 +26,21 @@ uploaded straight to Cloudflare Pages on deploy.
 │   ├── api.ts                  manifest fetch, validation, lookups
 │   ├── types.ts                Manifest / Series / Chapter / Page
 │   ├── format.ts               Spanish labels (chapter, status, counts)
+│   ├── links.ts                hash hrefs for series and chapters
 │   ├── dom.ts                  small element builder
+│   ├── storage.ts              localStorage adapter with in-memory fallback
+│   ├── progress.ts             per-series progress and resume request
+│   ├── settings.ts             column width + theme, applied as CSS vars
+│   ├── util.ts                 clamp and throttle
+│   ├── reader/
+│   │   └── session.ts          infinite scroll, URL sync, progress, shortcuts
 │   ├── style.css               design tokens and all styles
 │   └── views/                  one module per screen
 │       ├── layout.ts           page chrome
 │       ├── home.ts             library
-│       ├── series.ts           series page
-│       ├── reader.ts           vertical reader
+│       ├── series.ts           series page + continue card
+│       ├── reader.ts           reader chrome and chapter sections
+│       ├── dialogs.ts          settings and shortcuts panels
 │       ├── not-found.ts        404
 │       ├── states.ts           loading and error
 │       └── cover.ts            cover image with fallback
@@ -70,6 +78,30 @@ Hash routing, no dependencies:
 `/manifest.json` is fetched once per session and validated at runtime. The
 reader keeps the real page width and height on every image, so the layout does
 not jump while pages load.
+
+## Reading
+
+- **Continuous scroll.** When the end of a chapter gets within 1500 px, the next
+  chapter is appended with a visible `Capítulo N` divider. Only one chapter is
+  added at a time and never twice; the last chapter ends with
+  "Has llegado al último capítulo" and a link back to the series.
+- **URL follows the reading.** The hash is updated with `history.replaceState`,
+  so it never adds history entries or triggers a re-render. Reloading reopens
+  the chapter in the URL.
+- **Progress.** Chapter, page index and offset are saved per series with a
+  throttle. The series page then shows a `Continuar` card and marks chapters as
+  `Leído` / `En curso`.
+- **Settings.** The `Aa` panel in the reader bar changes the column width
+  (600 / 800 / 1000 px) and the theme (dark / light / system). Both apply
+  instantly through CSS variables.
+- **Shortcuts.** `J` / `K` or arrows scroll, `Space` advances a screen,
+  `Shift + Space` goes back, `N` / `P` jump chapters, `Esc` returns to the
+  series and `?` shows the help. Shortcuts are ignored while typing in an input.
+
+Storage is abstracted in `src/storage.ts` (get/set adapter), so it can be
+replaced later without touching the reader. Data lives under the `panelio:`
+prefix in `localStorage`, with an in-memory fallback when storage is
+unavailable.
 
 ## Development
 
@@ -123,7 +155,7 @@ Updated: 2026-12-04
 | 0     | Planning and decisions                             | Done                            |
 | 1     | Scaffold, content pipeline, documentation          | **Done** — 2026-12-04           |
 | 2     | Base reader: hash routing, library, series, reader | **Done** — 2026-12-04           |
-| 3     | To be specified in its own phase brief             | Pending                         |
+| 3     | Continuous reading, progress, settings, shortcuts  | **Done** — 2026-12-04           |
 | 4     | To be specified in its own phase brief             | Pending                         |
 | 5     | To be specified in its own phase brief             | Pending                         |
 | 6     | To be specified in its own phase brief             | Pending                         |

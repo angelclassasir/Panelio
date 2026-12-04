@@ -8,6 +8,20 @@
     <meta name="description" content="Lector personal de webtoon y manhwa." />
     <meta name="theme-color" content="#0b0c0f" />
     <link rel="icon" href="data:," />
+    <script>
+      // Avoid a dark flash when the saved theme is light. Full settings load in the app.
+      try {
+        const stored = localStorage.getItem("panelio:settings");
+        const theme = stored ? JSON.parse(stored).theme : "dark";
+        const light =
+          theme === "system"
+            ? window.matchMedia("(prefers-color-scheme: light)").matches
+            : theme === "light";
+        if (light) document.documentElement.dataset.theme = "light";
+      } catch {
+        // Ignore: the app falls back to the default theme.
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

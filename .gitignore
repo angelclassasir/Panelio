@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Local-only content: artwork never enters the repo
+incoming/
+public/content/*
+!public/content/.gitkeep
+!public/content/README.md
+public/manifest.json
+
+# Environment / secrets
+.env
+.env.*
+.wrangler/
+*.log
+
+# OS noise
+.DS_Store
+Thumbs.db

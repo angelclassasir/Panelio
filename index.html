@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Panelio</title>
+    <meta name="description" content="Personal webtoon reader." />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <h1>Panelio</h1>
+        <p class="tagline">Personal webtoon reader</p>
+      </header>
+
+      <section class="card">
+        <p class="eyebrow">Phase 1</p>
+        <h2>Content pipeline ready</h2>
+        <p>
+          The scaffold, the manifest builder and the image optimizer are in place. The reader
+          interface arrives in a later phase.
+        </p>
+        <ul class="steps">
+          <li><code>node scripts/optimize.mjs &lt;series&gt; &lt;chapter&gt;</code></li>
+          <li><code>npm run build</code></li>
+        </ul>
+      </section>
+
+      <footer class="footer">Local artwork is never part of this repository.</footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

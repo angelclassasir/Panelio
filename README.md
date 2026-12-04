@@ -1,0 +1,95 @@
+# Panelio
+
+> A personal, private webtoon / manhwa reader. Static site, no accounts, no
+> analytics, no third-party services. The artwork is my own original,
+> AI-generated material and stays out of this repository.
+
+Panelio turns a local folder of page images into a fast, distraction-free reading
+site. The repository holds the code only; the pages live on my machine and are
+uploaded straight to Cloudflare Pages on deploy.
+
+## Stack
+
+- Vite + TypeScript, vanilla DOM (no framework, no UI library)
+- Plain CSS with custom properties
+- ESM Node scripts, `sharp` for image work, `wrangler` for deploys
+- Output: a fully static `dist/`
+
+## Folder layout
+
+```
+.
+├── index.html                  entry point
+├── src/                        TypeScript + CSS for the site
+├── scripts/
+│   ├── build-manifest.mjs      scans content/, writes public/manifest.json
+│   └── optimize.mjs            incoming/ -> WebP pages in public/content/
+├── public/
+│   ├── content/                local-only artwork (gitignored)
+│   │   ├── .gitkeep
+│   │   ├── README.md
+│   │   └── <series-slug>/
+│   │       ├── series.json     { title, description, status }
+│   │       ├── cover.webp
+│   │       └── chapter-001/
+│   │           ├── 001.webp
+│   │           └── 002.webp
+│   └── manifest.json           generated, gitignored
+├── incoming/                   raw PNG/JPG drops (gitignored)
+├── dist/                       build output (gitignored)
+├── AGENTS.md                   permanent rules for agent sessions
+└── README.md
+```
+
+## Adding a chapter
+
+1. Drop the raw pages (PNG/JPG/JPEG) into `incoming/`.
+2. Convert and file them:
+
+   ```bash
+   node scripts/optimize.mjs <series-slug> <chapter-slug>
+   # e.g. node scripts/optimize.mjs demo-series chapter-001
+   # or:  npm run optimize -- demo-series chapter-001
+   ```
+
+   Pages become `public/content/<series>/<chapter>/001.webp, 002.webp, ...`
+   (WebP, quality 82, max width 1080, aspect ratio preserved). The originals in
+   `incoming/` are deleted only after every conversion succeeded.
+
+3. Preview locally with `npm run dev`. `npm run build` regenerates
+   `public/manifest.json` and writes `dist/`.
+
+Optional per series: `public/content/<series>/series.json`
+
+```json
+{ "title": "Demo Series", "description": "Short blurb.", "status": "ongoing" }
+```
+
+## Why the content is not in this repository
+
+The repository is public, the artwork is private. Keeping images out of Git also
+keeps clone size, history and diffs tiny, and avoids republishing copyrighted or
+personal material. `public/content/` is listed in `.gitignore`; only
+`.gitkeep` and a README note are tracked so the folder survives a fresh clone.
+The generated `public/manifest.json` is ignored as well.
+
+Deployment uploads the built `dist/` (code + local pages) to Cloudflare Pages.
+Nothing about the pages is stored on GitHub.
+
+## Project status
+
+Updated: 2026-12-04
+
+| Phase | Focus                                              | Status                          |
+| ----- | -------------------------------------------------- | ------------------------------- |
+| 0     | Planning and decisions                             | Done                            |
+| 1     | Scaffold, content pipeline, documentation          | **Done** — 2026-12-04           |
+| 2     | To be specified in its own phase brief             | Pending                         |
+| 3     | To be specified in its own phase brief             | Pending                         |
+| 4     | To be specified in its own phase brief             | Pending                         |
+| 5     | To be specified in its own phase brief             | Pending                         |
+| 6     | To be specified in its own phase brief             | Pending                         |
+
+- Series published: none yet (a local demo series exists for pipeline testing).
+- Chapters published: none yet.
+- Last deploy: never.

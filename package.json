@@ -1,0 +1,22 @@
+{
+  "name": "panelio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Personal, private webtoon/manhwa reader. Static site, content never stored in the repo.",
+  "scripts": {
+    "predev": "node scripts/build-manifest.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/build-manifest.mjs",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "optimize": "node scripts/optimize.mjs",
+    "deploy": "wrangler pages deploy dist"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "wrangler": "^4.171.0"
+  }
+}

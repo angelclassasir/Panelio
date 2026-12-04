@@ -5,7 +5,7 @@
  * `npm run publish-chapter` read it from this module, and the README points at
  * this file. Change it here if the Pages project is renamed.
  */
-export const PAGES_PROJECT = "panelio";
+export const PAGES_PROJECT = "panelio-plus";
 export const PAGES_BRANCH = "main";
 
 /** Cloudflare Pages limits that produce a warning before uploading. */

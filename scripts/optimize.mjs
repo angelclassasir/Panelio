@@ -7,12 +7,16 @@
  * Output: public/content/<series-slug>/<chapter-slug>/001.webp, 002.webp, ...
  * (continues numbering after any pages already in that folder)
  *
+ * An existing page name is never overwritten: pages are served with a one-year
+ * immutable cache, so replacing `003.webp` would leave readers on the old image.
+ *
  * Originals in incoming/ are deleted only after every conversion succeeded.
  */
 import { readdir, unlink, mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { assertPageNameFree } from "./lib/content.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const INCOMING_DIR = path.join(ROOT, "incoming");
@@ -94,6 +98,7 @@ for (const input of inputs) {
   const target = path.join(outDir, `${index}.webp`);
 
   try {
+    await assertPageNameFree(target);
     const sourceSize = (await stat(source)).size;
     const info = await sharp(source)
       .rotate()

@@ -11,7 +11,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "optimize": "node scripts/optimize.mjs",
-    "deploy": "wrangler pages deploy dist"
+    "deploy": "node scripts/deploy.mjs",
+    "publish-chapter": "node scripts/publish-chapter.mjs"
   },
   "devDependencies": {
     "sharp": "^0.35.6",

@@ -45,8 +45,12 @@ uploaded straight to Cloudflare Pages on deploy.
 │       ├── states.ts           loading and error
 │       └── cover.ts            cover image with fallback
 ├── scripts/
+│   ├── config.mjs              Pages project name (single source of truth)
 │   ├── build-manifest.mjs      scans content/, writes public/manifest.json
-│   └── optimize.mjs            incoming/ -> WebP pages in public/content/
+│   ├── optimize.mjs            incoming/ -> WebP pages in public/content/
+│   ├── deploy.mjs              build + checks + confirmation + upload
+│   ├── publish-chapter.mjs     validate chapter + deploy + README commit
+│   └── lib/                    shared content, deploy and README status helpers
 ├── public/
 │   ├── content/                local-only artwork (gitignored)
 │   │   ├── .gitkeep
@@ -158,6 +162,8 @@ accessibility, error states and the DOM limit.
 
 3. Preview locally with `npm run dev`. `npm run build` regenerates
    `public/manifest.json` and writes `dist/`.
+4. Publish it with `npm run publish-chapter -- <series-slug> <chapter-slug>`
+   (see [Despliegue](#despliegue)).
 
 Optional per series: `public/content/<series>/series.json`
 
@@ -176,6 +182,54 @@ The generated `public/manifest.json` is ignored as well.
 Deployment uploads the built `dist/` (code + local pages) to Cloudflare Pages.
 Nothing about the pages is stored on GitHub.
 
+## Despliegue
+
+The site uses Cloudflare Pages Direct Upload, so **every deploy publishes the
+whole `dist/` folder**. Whatever is not in `public/content/` when the build runs
+disappears from the live site: keep the local content complete before
+publishing. The Pages project name lives only in `scripts/config.mjs`
+(`PAGES_PROJECT`), shared by both commands.
+
+```bash
+npm run deploy                  # build + checks + confirmation + upload
+npm run deploy -- --dry-run     # all checks, prints the wrangler command only
+npm run deploy -- --yes         # skips the confirmation (use with care)
+```
+
+`npm run deploy`:
+
+1. stops with a clear message when wrangler has no session
+   (`npx wrangler login`), before building anything;
+2. runs the strict build (`tsc --noEmit` + `vite build`);
+3. verifies `dist/manifest.json`, `dist/_headers` and `dist/robots.txt`, and
+   refuses an empty content folder or chapters without pages;
+4. prints series / chapters / pages, file count and total `dist/` size, and
+   warns above 18,000 files or when a file exceeds 20 MB (Pages limits);
+5. asks `s/N` and runs
+   `wrangler pages deploy dist --project-name <project> --branch main`.
+
+Publishing a chapter:
+
+```bash
+# 1. raw pages in incoming/, then:
+node scripts/optimize.mjs <serie> <capitulo>
+# 2. validate + deploy + record the result:
+npm run publish-chapter -- <serie> <capitulo>
+```
+
+`publish-chapter` refuses to continue when the chapter folder is missing, a page
+is not `.webp`, or the numbering has gaps (`001.webp` ... `NNN.webp`). It then
+runs the deploy flow and, only after a successful upload, updates the "Project
+status" block and commits the README — never pushes.
+
+Page files are served with a one-year immutable cache, so **never reuse a page
+name** for a different image. The optimizer keeps numbering after the existing
+pages and refuses to overwrite one.
+
+For private reading, put the Pages site behind **Cloudflare Access** (Zero
+Trust): a Direct Upload site is public by default, and `robots.txt` only asks
+crawlers to stay away.
+
 ## Project status
 
 Updated: 2026-12-05
@@ -187,9 +241,11 @@ Updated: 2026-12-05
 | 2     | Base reader: hash routing, library, series, reader | **Done** — 2026-12-04           |
 | 3     | Continuous reading, progress, settings, shortcuts  | **Done** — 2026-12-04           |
 | 4     | Polish: mobile, a11y, errors, performance, privacy | **Done** — 2026-12-05           |
-| 5     | To be specified in its own phase brief             | Pending                         |
+| 5     | Deploy pipeline: checks, confirmation, dry-run     | **Done** — 2026-12-05           |
 | 6     | To be specified in its own phase brief             | Pending                         |
 
+<!-- published:start -->
 - Series published: none yet (a local demo series exists for pipeline testing).
 - Chapters published: none yet.
 - Last deploy: never.
+<!-- published:end -->

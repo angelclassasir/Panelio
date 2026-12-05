@@ -1,10 +1,27 @@
 import { el } from "../dom";
 import { chapterLabel, chapterCountLabel, pageCountLabel, statusLabel } from "../format";
 import { chapterHref } from "../links";
-import { getContinueTarget, getReadingState, toggleChapterRead } from "../progress";
+import {
+  getChapterState,
+  getContinueTarget,
+  toggleChapterRead,
+  type ChapterStateOrUnseen,
+} from "../progress";
 import type { Chapter, Series } from "../types";
 import { seriesCover } from "./cover";
 import { sitePage } from "./layout";
+
+const STATE_LABELS: Record<ChapterStateOrUnseen, string> = {
+  unseen: "Sin abrir",
+  opened: "En curso",
+  read: "Leído",
+};
+
+const STATE_ICONS: Record<ChapterStateOrUnseen, string> = {
+  unseen: "○",
+  opened: "◐",
+  read: "✓",
+};
 
 interface ContinueCard {
   element: HTMLElement;
@@ -43,11 +60,13 @@ function chapterRow(
   index: number,
   onChange: () => void,
 ): HTMLElement {
-  const check = el("span", { class: "chapter-check", "aria-hidden": "true" });
+  const icon = el("span", { class: "chapter-icon", "aria-hidden": "true" });
+  const screenReaderState = el("span", { class: "sr-only" });
   const name = el(
     "span",
     { class: "chapter-name" },
-    check,
+    icon,
+    screenReaderState,
     chapterLabel(chapter.slug),
   );
 
@@ -60,22 +79,25 @@ function chapterRow(
   );
 
   const toggle = el("button", { class: "chapter-toggle", type: "button" });
+  const item = el("li", { class: "chapter-item" }, link, toggle);
 
   const refresh = (): void => {
-    const read = chapter.slug in getReadingState(series.slug).read;
+    const state = getChapterState(series.slug, chapter.slug);
+    const isRead = state === "read";
 
-    link.classList.toggle("is-read", read);
-    toggle.classList.toggle("is-read", read);
-    check.textContent = read ? "✓" : "";
-    toggle.textContent = read ? "✓" : "○";
-    toggle.setAttribute("aria-pressed", String(read));
+    item.dataset.state = state;
+    icon.textContent = STATE_ICONS[state];
+    screenReaderState.textContent = STATE_LABELS[state];
+
+    toggle.textContent = isRead ? "○" : "✓";
+    toggle.setAttribute("aria-pressed", String(isRead));
     toggle.setAttribute(
       "aria-label",
-      read
-        ? `Marcar ${chapterLabel(chapter.slug)} como no leído`
+      isRead
+        ? `Marcar ${chapterLabel(chapter.slug)} como no visto`
         : `Marcar ${chapterLabel(chapter.slug)} como leído`,
     );
-    toggle.title = read ? "Marcar como no leído" : "Marcar como leído";
+    toggle.title = isRead ? "Marcar como no visto" : "Marcar como leído";
   };
 
   toggle.addEventListener("click", () => {
@@ -85,8 +107,7 @@ function chapterRow(
   });
 
   refresh();
-
-  return el("li", { class: "chapter-item" }, link, toggle);
+  return item;
 }
 
 export function renderSeries(series: Series): HTMLElement {

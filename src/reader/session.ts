@@ -1,7 +1,8 @@
 import { chapterHref, seriesHref } from "../links";
 import {
+  getChapterState,
   getScrollRatio,
-  isChapterRead,
+  markChapterOpened,
   markChapterRead,
   saveScrollRatio,
 } from "../progress";
@@ -12,8 +13,6 @@ import { createSettingsDialog, createShortcutsDialog } from "../views/dialogs";
 import { createReaderView } from "../views/reader";
 
 const SCROLL_STEP = 140;
-/** Reaching this much of the chapter marks it as read. */
-const READ_THRESHOLD = 0.95;
 
 export interface ReaderSession {
   element: HTMLElement;
@@ -31,9 +30,9 @@ export function createReaderSession(series: Series, chapter: Chapter, index: num
 
   let destroyed = false;
   let started = false;
-  let frame = 0;
-  let hasScrolled = false;
-  let read = isChapterRead(series.slug, chapter.slug);
+  let read = getChapterState(series.slug, chapter.slug) === "read";
+
+  if (!read) markChapterOpened(series.slug, chapter.slug);
 
   const persistScroll = throttle(() => {
     if (read) return;
@@ -57,41 +56,21 @@ export function createReaderSession(series: Series, chapter: Chapter, index: num
     markChapterRead(series.slug, chapter.slug);
   }
 
-  function update(): void {
-    if (read) return;
+  // Reaching the second-to-last or last page is enough to mark the chapter read.
+  const watchedPages = [...view.pages.querySelectorAll<HTMLElement>(".page-frame")].slice(-2);
+  const observer =
+    !read && watchedPages.length > 0
+      ? new IntersectionObserver(
+          (entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) markRead();
+          },
+          { threshold: 0 },
+        )
+      : null;
 
-    if (currentRatio() >= READ_THRESHOLD) markRead();
-    else persistScroll();
+  if (observer) {
+    for (const page of watchedPages) observer.observe(page);
   }
-
-  function scheduleUpdate(): void {
-    if (frame !== 0) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      update();
-    });
-  }
-
-  function onScroll(): void {
-    if (destroyed) return;
-
-    hasScrolled = true;
-    scheduleUpdate();
-  }
-
-  const observer = view.lastPage
-    ? new IntersectionObserver(
-        (entries) => {
-          if (read || !hasScrolled) return;
-          for (const entry of entries) {
-            if (entry.isIntersecting) markRead();
-          }
-        },
-        { threshold: 0 },
-      )
-    : null;
-
-  if (observer && view.lastPage) observer.observe(view.lastPage);
 
   function goNext(): void {
     const next = series.chapters[index + 1];
@@ -174,6 +153,11 @@ export function createReaderSession(series: Series, chapter: Chapter, index: num
     view.toggleBar();
   }
 
+  function onScroll(): void {
+    if (destroyed) return;
+    persistScroll();
+  }
+
   function onPageHide(): void {
     persistScroll.flush();
   }
@@ -207,7 +191,6 @@ export function createReaderSession(series: Series, chapter: Chapter, index: num
     view.pages.addEventListener("click", onPagesClick);
 
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", scheduleUpdate);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -223,16 +206,11 @@ export function createReaderSession(series: Series, chapter: Chapter, index: num
 
     observer?.disconnect();
     window.removeEventListener("scroll", onScroll);
-    window.removeEventListener("resize", scheduleUpdate);
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("pagehide", onPageHide);
     document.removeEventListener("visibilitychange", onVisibilityChange);
     view.pages.removeEventListener("click", onPagesClick);
 
-    if (frame !== 0) {
-      cancelAnimationFrame(frame);
-      frame = 0;
-    }
     persistScroll.cancel();
 
     if (settingsDialog.open) settingsDialog.close();

@@ -29,11 +29,11 @@ uploaded straight to Cloudflare Pages on deploy.
 │   ├── links.ts                hash hrefs for series and chapters
 │   ├── dom.ts                  small element builder
 │   ├── storage.ts              localStorage adapter with in-memory fallback
-│   ├── progress.ts             per-chapter read state and silent scroll ratios
+│   ├── progress.ts             chapter states (unseen/opened/read) and scroll ratios
 │   ├── settings.ts             column width + theme, applied as CSS vars
 │   ├── util.ts                 clamp and throttle
 │   ├── reader/
-│   │   └── session.ts          chapter reader: read marking, scroll, shortcuts
+│   │   └── session.ts          chapter reader: state marking, scroll, shortcuts
 │   ├── style.css               design tokens and all styles
 │   └── views/                  one module per screen
 │       ├── layout.ts           page chrome
@@ -86,24 +86,28 @@ not jump while pages load.
 ## Reading
 
 - **One chapter at a time.** The reader never appends the next chapter: each
-  chapter loads on its own, at the top (or at the saved position when it is
-  still unread).
+  chapter loads on its own, at the top (or at the saved position when it was
+  opened and is still in progress).
 - **Navigation.** `ArrowRight` / `ArrowLeft` and `N` / `P` move between
   chapters, `Esc` goes back to the series. The top bar and the bar at the end of
   the chapter both offer Previous, Next and Back to series. Previous is disabled
   on the first chapter and the last chapter shows "Último capítulo disponible"
   instead of Next. Keys are ignored while typing, with a modifier pressed or
   when a dialog is open.
-- **Read state per chapter.** A chapter is marked read when you reach its end
-  (the last page enters the viewport or 95% of the scroll); opening it is not
-  enough. The series page dims read chapters, shows a check and offers a small
-  button to toggle each chapter by hand without navigating.
+- **Chapter state: unseen, in progress, read.** A chapter turns *in progress*
+  (yellow, half-filled circle) as soon as the reader opens it, and *read*
+  (green, check) once its second-to-last or last page enters the viewport — a
+  single-page chapter is read when that page is seen. Reading never reverts on
+  scroll back or on reopening, and the three states are independent per chapter.
+  The series page also offers a small button to toggle each chapter by hand
+  without navigating: read becomes unseen (which also clears the in-progress
+  state and the saved position) and anything else becomes read.
 - **Continue.** The library card and the series page open the chapter after the
-  highest read chapter in series order, not the last one viewed. With nothing
-  read they open the first chapter; when the last chapter is read the label
-  becomes "Al día" and opens that last chapter.
-- **Silent position.** The scroll ratio of unread chapters is saved quietly and
-  restored when you come back; read chapters always open at the top. No page
+  highest read chapter in series order, not the last one viewed; in-progress
+  chapters do not count. With nothing read they open the first chapter; when the
+  last chapter is read the label becomes "Al día" and opens that last chapter.
+- **Silent position.** The scroll ratio of chapters in progress is saved quietly
+  and restored when you come back; read chapters always open at the top. No page
   numbers, progress bars or save notices are displayed.
 - **Settings.** The `Aa` panel changes the column width (600 / 800 / 1000 px),
   the theme (dark / light / system) and whether tapping the page hides the bar.
@@ -148,8 +152,9 @@ npm run preview  # serves the built dist/
 ```
 
 Local end-to-end checks live in `scripts/dev/e2e.mjs` (gitignored). They drive
-headless Chrome against `npm run preview` and cover the reader, mobile layouts,
-accessibility, error states and the DOM limit.
+headless Chrome against `npm run preview` and cover the reader, chapter states,
+navigation, scroll restore, migration of old progress data, mobile layouts,
+accessibility, error states and privacy.
 
 ## Adding a chapter
 
@@ -253,6 +258,7 @@ Updated: 2026-12-05
 | 4     | Polish: mobile, a11y, errors, performance, privacy | **Done** — 2026-12-05           |
 | 5     | Deploy pipeline: checks, confirmation, dry-run     | **Done** — 2026-12-05           |
 | 5.1   | Chapter navigation and per-chapter read state      | **Done** — 2026-12-05           |
+| 5.2   | Three-level chapter state: unseen, opened, read    | **Done** — 2026-12-05           |
 | 6     | To be specified in its own phase brief             | Pending                         |
 
 <!-- published:start -->

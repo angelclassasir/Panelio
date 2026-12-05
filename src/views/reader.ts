@@ -8,7 +8,6 @@ export interface ReaderView {
   element: HTMLElement;
   bar: HTMLElement;
   pages: HTMLElement;
-  lastPage: HTMLElement | null;
   settingsButton: HTMLButtonElement;
   helpButton: HTMLButtonElement;
   toggleBar(): boolean;
@@ -127,8 +126,6 @@ export function createReaderView(series: Series, chapter: Chapter, index: number
 
   const section = chapterSection(series, chapter, index);
   const pages = el("div", { class: "reader-pages" }, section);
-  const frames = section.querySelectorAll<HTMLElement>(".page-frame");
-  const lastPage = frames.length > 0 ? (frames[frames.length - 1] ?? null) : null;
 
   const settingsButton = el(
     "button",
@@ -181,7 +178,6 @@ export function createReaderView(series: Series, chapter: Chapter, index: number
     element,
     bar,
     pages,
-    lastPage,
     settingsButton,
     helpButton,
     toggleBar(): boolean {

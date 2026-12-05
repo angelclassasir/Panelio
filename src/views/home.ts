@@ -1,16 +1,20 @@
 import { el } from "../dom";
 import { chapterCountLabel, seriesCountLabel, statusLabel } from "../format";
+import { chapterHref, seriesHref } from "../links";
+import { getContinueTarget } from "../progress";
 import type { Manifest, Series } from "../types";
 import { seriesCover } from "./cover";
 import { sitePage } from "./layout";
 
 function seriesCard(series: Series): HTMLElement {
+  const target = getContinueTarget(series);
+
   return el(
     "li",
     { class: "series-card" },
     el(
       "a",
-      { class: "series-link", href: `#/s/${encodeURIComponent(series.slug)}` },
+      { class: "series-link", href: seriesHref(series.slug) },
       seriesCover(series, "series-cover"),
       el(
         "div",
@@ -23,6 +27,17 @@ function seriesCard(series: Series): HTMLElement {
         ),
       ),
     ),
+    target
+      ? el(
+          "a",
+          {
+            class: "series-continue",
+            href: chapterHref(series.slug, target.chapter.slug),
+          },
+          el("span", {}, target.upToDate ? "Al día" : "Continuar"),
+          el("span", { class: "series-continue-arrow", "aria-hidden": "true" }, "→"),
+        )
+      : null,
   );
 }
 

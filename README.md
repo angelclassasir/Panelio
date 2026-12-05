@@ -29,11 +29,11 @@ uploaded straight to Cloudflare Pages on deploy.
 │   ├── links.ts                hash hrefs for series and chapters
 │   ├── dom.ts                  small element builder
 │   ├── storage.ts              localStorage adapter with in-memory fallback
-│   ├── progress.ts             per-series progress and resume request
+│   ├── progress.ts             per-chapter read state and silent scroll ratios
 │   ├── settings.ts             column width + theme, applied as CSS vars
 │   ├── util.ts                 clamp and throttle
 │   ├── reader/
-│   │   └── session.ts          infinite scroll, URL sync, progress, shortcuts
+│   │   └── session.ts          chapter reader: read marking, scroll, shortcuts
 │   ├── style.css               design tokens and all styles
 │   └── views/                  one module per screen
 │       ├── layout.ts           page chrome
@@ -85,42 +85,48 @@ not jump while pages load.
 
 ## Reading
 
-- **Continuous scroll.** When the end of a chapter gets within 1500 px, the next
-  chapter is appended with a visible `Capítulo N` divider. Only one chapter is
-  added at a time and never twice; the last chapter ends with
-  "Has llegado al último capítulo" and a link back to the series.
-- **URL follows the reading.** The hash is updated with `history.replaceState`,
-  so it never adds history entries or triggers a re-render. Reloading reopens
-  the chapter in the URL.
-- **Progress.** Chapter, page index and offset are saved per series with a
-  throttle. The series page then shows a `Continuar` card and marks chapters as
-  `Leído` / `En curso`.
-- **Settings.** The `Aa` panel in the reader bar changes the column width
-  (600 / 800 / 1000 px) and the theme (dark / light / system). Both apply
-  instantly through CSS variables.
+- **One chapter at a time.** The reader never appends the next chapter: each
+  chapter loads on its own, at the top (or at the saved position when it is
+  still unread).
+- **Navigation.** `ArrowRight` / `ArrowLeft` and `N` / `P` move between
+  chapters, `Esc` goes back to the series. The top bar and the bar at the end of
+  the chapter both offer Previous, Next and Back to series. Previous is disabled
+  on the first chapter and the last chapter shows "Último capítulo disponible"
+  instead of Next. Keys are ignored while typing, with a modifier pressed or
+  when a dialog is open.
+- **Read state per chapter.** A chapter is marked read when you reach its end
+  (the last page enters the viewport or 95% of the scroll); opening it is not
+  enough. The series page dims read chapters, shows a check and offers a small
+  button to toggle each chapter by hand without navigating.
+- **Continue.** The library card and the series page open the chapter after the
+  highest read chapter in series order, not the last one viewed. With nothing
+  read they open the first chapter; when the last chapter is read the label
+  becomes "Al día" and opens that last chapter.
+- **Silent position.** The scroll ratio of unread chapters is saved quietly and
+  restored when you come back; read chapters always open at the top. No page
+  numbers, progress bars or save notices are displayed.
+- **Settings.** The `Aa` panel changes the column width (600 / 800 / 1000 px),
+  the theme (dark / light / system) and whether tapping the page hides the bar.
+  Unknown or legacy setting keys are ignored.
 - **Shortcuts.** `J` / `K` or arrows scroll, `Space` advances a screen,
-  `Shift + Space` goes back, `N` / `P` jump chapters, `Esc` returns to the
-  series and `?` shows the help. Shortcuts are ignored while typing in an input.
+  `Shift + Space` goes back, `←` / `→` and `N` / `P` change chapter, `Esc`
+  returns to the series and `?` shows the help. Shortcuts are ignored while
+  typing in an input.
 - **Tap to hide.** Tapping the page toggles the reader bar (disabled in the
   `Aa` panel if you prefer it always visible).
-- **Long chapters.** Chapters that scroll far above the reader are emptied into
-  a spacer with their exact height and rebuilt when you come back, so a 100+
-  page series keeps the DOM small without moving the scroll position.
 - **Failures stay local.** A broken page is retried twice and then replaced by a
-  placeholder of the same height with a `Reintentar` button. A next chapter that
-  cannot be appended shows a retry notice without touching the current one.
+  placeholder of the same height with a `Reintentar` button.
 
 Storage is isolated behind `src/storage.ts` (`get` / `set` / `remove`). Swapping
 it for another backend (IndexedDB, remote sync, ...) only touches that file. Data
 lives under the `panelio:` prefix in `localStorage`; when storage is blocked or
-full the app keeps working in memory and shows a single discreet notice.
+full the reader keeps working in memory without interrupting the reading.
 
 ## Accessibility
 
 - Native `<dialog>` panels (focus trapped and returned on close), `aria-label`
   on every icon button and a visible `:focus-visible` ring.
-- Pages are announced as "Página N de Capítulo M, Serie"; chapter changes are
-  announced through a polite `aria-live` region.
+- Pages are announced as "Página N de Capítulo M, Serie".
 - Text and controls meet WCAG AA contrast in both themes.
 - `prefers-reduced-motion` removes the smooth scroll and CSS transitions.
 - Touch targets are at least 44 px and layouts respect `safe-area-inset` and
@@ -243,9 +249,10 @@ Updated: 2026-12-05
 | 0     | Planning and decisions                             | Done                            |
 | 1     | Scaffold, content pipeline, documentation          | **Done** — 2026-12-04           |
 | 2     | Base reader: hash routing, library, series, reader | **Done** — 2026-12-04           |
-| 3     | Continuous reading, progress, settings, shortcuts  | **Done** — 2026-12-04           |
+| 3     | Reading session, settings, shortcuts               | **Done** — 2026-12-04           |
 | 4     | Polish: mobile, a11y, errors, performance, privacy | **Done** — 2026-12-05           |
 | 5     | Deploy pipeline: checks, confirmation, dry-run     | **Done** — 2026-12-05           |
+| 5.1   | Chapter navigation and per-chapter read state      | **Done** — 2026-12-05           |
 | 6     | To be specified in its own phase brief             | Pending                         |
 
 <!-- published:start -->

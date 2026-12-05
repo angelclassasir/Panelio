@@ -22,7 +22,8 @@ function segmented(
   options: SegmentOption[],
   selected: string,
   onSelect: (value: string) => void,
-): HTMLElement {  return el(
+): HTMLElement {
+  return el(
     "div",
     { class: "segmented" },
     ...options.map((option) => {
@@ -108,7 +109,7 @@ export function createSettingsDialog(onChange: (patch: Partial<Settings>) => voi
           onChange({ tapToHideBar: checked }),
         ),
       ),
-      el("p", { class: "sheet-hint" }, "Los ajustes se guardan en este navegador."),
+      el("p", { class: "sheet-hint" }, "Se aplican al instante en este navegador."),
     ),
   );
 
@@ -124,8 +125,8 @@ const SHORTCUTS: { keys: string; action: string }[] = [
   { keys: "K / ↑", action: "Subir" },
   { keys: "Espacio", action: "Avanzar una pantalla" },
   { keys: "Shift + Espacio", action: "Retroceder una pantalla" },
-  { keys: "N", action: "Capítulo siguiente" },
-  { keys: "P", action: "Capítulo anterior" },
+  { keys: "← / →", action: "Capítulo anterior / siguiente" },
+  { keys: "N / P", action: "Capítulo siguiente / anterior" },
   { keys: "Esc", action: "Volver a la serie" },
   { keys: "?", action: "Mostrar esta ayuda" },
 ];

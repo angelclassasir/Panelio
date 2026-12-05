@@ -1,76 +1,99 @@
 import { el } from "../dom";
 import { chapterLabel, chapterCountLabel, pageCountLabel, statusLabel } from "../format";
 import { chapterHref } from "../links";
-import { getSeriesProgress, requestResume } from "../progress";
+import { getContinueTarget, getReadingState, toggleChapterRead } from "../progress";
 import type { Chapter, Series } from "../types";
 import { seriesCover } from "./cover";
 import { sitePage } from "./layout";
 
-type ChapterState = "read" | "current";
+interface ContinueCard {
+  element: HTMLElement;
+  refresh(): void;
+}
+
+function continueCard(series: Series): ContinueCard | null {
+  const target = getContinueTarget(series);
+  if (!target) return null;
+
+  const label = el("span", { class: "continue-label" });
+  const chapterName = el("span", { class: "continue-chapter" });
+  const link = el(
+    "a",
+    { class: "continue" },
+    el("span", { class: "continue-text" }, label, chapterName),
+    el("span", { class: "continue-arrow", "aria-hidden": "true" }, "→"),
+  );
+
+  const refresh = (): void => {
+    const current = getContinueTarget(series);
+    if (!current) return;
+
+    link.href = chapterHref(series.slug, current.chapter.slug);
+    label.textContent = current.upToDate ? "Al día" : "Continuar";
+    chapterName.textContent = chapterLabel(current.chapter.slug);
+  };
+
+  refresh();
+  return { element: link, refresh };
+}
 
 function chapterRow(
   series: Series,
   chapter: Chapter,
   index: number,
-  state: ChapterState | null,
+  onChange: () => void,
 ): HTMLElement {
-  return el(
-    "li",
-    {},
-    el(
-      "a",
-      {
-        class: `chapter-row${state ? ` is-${state}` : ""}`,
-        href: chapterHref(series.slug, chapter.slug),
-      },
-      el("span", { class: "chapter-index" }, String(index + 1).padStart(2, "0")),
-      el(
-        "span",
-        { class: "chapter-name" },
-        chapterLabel(chapter.slug),
-        state
-          ? el(
-              "span",
-              { class: `chapter-state is-${state}` },
-              state === "read" ? "Leído" : "En curso",
-            )
-          : null,
-      ),
-      el("span", { class: "chapter-count" }, pageCountLabel(chapter.pages.length)),
-    ),
+  const check = el("span", { class: "chapter-check", "aria-hidden": "true" });
+  const name = el(
+    "span",
+    { class: "chapter-name" },
+    check,
+    chapterLabel(chapter.slug),
   );
-}
 
-function continueCard(series: Series, chapter: Chapter, page: number): HTMLElement {
-  return el(
+  const link = el(
     "a",
-    {
-      class: "continue",
-      href: chapterHref(series.slug, chapter.slug),
-      onClick: () => requestResume(series.slug),
-    },
-    el(
-      "span",
-      { class: "continue-text" },
-      el("span", { class: "continue-label" }, "Continuar"),
-      el(
-        "span",
-        { class: "continue-chapter" },
-        `${chapterLabel(chapter.slug)} · página ${page + 1}`,
-      ),
-    ),
-    el("span", { class: "continue-arrow", "aria-hidden": "true" }, "→"),
+    { class: "chapter-row", href: chapterHref(series.slug, chapter.slug) },
+    el("span", { class: "chapter-index" }, String(index + 1).padStart(2, "0")),
+    name,
+    el("span", { class: "chapter-count" }, pageCountLabel(chapter.pages.length)),
   );
+
+  const toggle = el("button", { class: "chapter-toggle", type: "button" });
+
+  const refresh = (): void => {
+    const read = chapter.slug in getReadingState(series.slug).read;
+
+    link.classList.toggle("is-read", read);
+    toggle.classList.toggle("is-read", read);
+    check.textContent = read ? "✓" : "";
+    toggle.textContent = read ? "✓" : "○";
+    toggle.setAttribute("aria-pressed", String(read));
+    toggle.setAttribute(
+      "aria-label",
+      read
+        ? `Marcar ${chapterLabel(chapter.slug)} como no leído`
+        : `Marcar ${chapterLabel(chapter.slug)} como leído`,
+    );
+    toggle.title = read ? "Marcar como no leído" : "Marcar como leído";
+  };
+
+  toggle.addEventListener("click", () => {
+    toggleChapterRead(series.slug, chapter.slug);
+    refresh();
+    onChange();
+  });
+
+  refresh();
+
+  return el("li", { class: "chapter-item" }, link, toggle);
 }
 
 export function renderSeries(series: Series): HTMLElement {
   document.title = `${series.title} — Panelio`;
 
-  const progress = getSeriesProgress(series.slug);
-  const progressIndex = progress
-    ? series.chapters.findIndex((chapter) => chapter.slug === progress.chapter)
-    : -1;
-  const resumeChapter = progressIndex >= 0 ? series.chapters[progressIndex] : undefined;
+  const card = continueCard(series);
+  const refreshCard = (): void => card?.refresh();
 
   const list =
     series.chapters.length === 0
@@ -78,17 +101,9 @@ export function renderSeries(series: Series): HTMLElement {
       : el(
           "ol",
           { class: "chapter-list" },
-          ...series.chapters.map((chapter, index) => {
-            const state: ChapterState | null =
-              progressIndex < 0
-                ? null
-                : index < progressIndex
-                  ? "read"
-                  : index === progressIndex
-                    ? "current"
-                    : null;
-            return chapterRow(series, chapter, index, state);
-          }),
+          ...series.chapters.map((chapter, index) =>
+            chapterRow(series, chapter, index, refreshCard),
+          ),
         );
 
   return sitePage(
@@ -115,13 +130,7 @@ export function renderSeries(series: Series): HTMLElement {
         series.description ? el("p", { class: "series-desc" }, series.description) : null,
       ),
     ),
-    progress && resumeChapter
-      ? continueCard(
-          series,
-          resumeChapter,
-          Math.min(progress.page, Math.max(0, resumeChapter.pages.length - 1)),
-        )
-      : null,
+    card ? card.element : null,
     el("h2", { class: "section-title" }, "Capítulos"),
     list,
   );

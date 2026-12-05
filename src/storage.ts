@@ -6,35 +6,13 @@
  * this file: `storage.get`, `storage.set` and `storage.remove` are the contract.
  *
  * The default implementation uses `localStorage` and falls back to an in-memory
- * map when it is unavailable (private mode, blocked cookies) or full. In that
- * case a warning is emitted once so the UI can tell the reader that progress
- * will not survive a reload.
+ * map when it is unavailable (private mode, blocked cookies) or full, so the
+ * reader keeps working silently.
  */
 const PREFIX = "panelio:";
 const memory = new Map<string, string>();
 
 let backend: Storage | null | undefined;
-let warned = false;
-const warningListeners = new Set<() => void>();
-
-function notifyFailure(): void {
-  if (warned) return;
-  warned = true;
-  for (const listener of warningListeners) listener();
-}
-
-/** Calls `listener` once when storage stops working. Returns an unsubscribe function. */
-export function onStorageWarning(listener: () => void): () => void {
-  if (warned) {
-    listener();
-    return () => undefined;
-  }
-
-  warningListeners.add(listener);
-  return () => {
-    warningListeners.delete(listener);
-  };
-}
 
 function getBackend(): Storage | null {
   if (backend !== undefined) return backend;
@@ -46,7 +24,6 @@ function getBackend(): Storage | null {
     backend = window.localStorage;
   } catch {
     backend = null;
-    notifyFailure();
   }
 
   return backend;
@@ -70,7 +47,6 @@ function writeRaw(key: string, value: string): void {
       store.setItem(key, value);
       return;
     } catch {
-      notifyFailure();
       // Fall through to memory so the session keeps working.
     }
   }

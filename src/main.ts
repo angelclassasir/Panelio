@@ -1,26 +1,21 @@
 import "./style.css";
 import { findChapter, findSeries, getCachedManifest, loadManifest } from "./api";
-import { consumeResume } from "./progress";
 import { createReaderSession, type ReaderSession } from "./reader/session";
 import { parseRoute, startRouter } from "./router";
 import { initSettings } from "./settings";
-import { onStorageWarning } from "./storage";
 import type { Manifest } from "./types";
 import { renderHome } from "./views/home";
 import { renderNotFound } from "./views/not-found";
 import { renderSeries } from "./views/series";
 import { errorView, loadingView } from "./views/states";
-import { showStorageToast } from "./views/toast";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (!root) throw new Error("No se encontró el contenedor #app.");
 const app: HTMLElement = root;
 
-onStorageWarning(showStorageToast);
 initSettings();
 
 let renderId = 0;
-let firstRender = true;
 let activeSession: ReaderSession | null = null;
 
 function mount(view: HTMLElement): void {
@@ -35,8 +30,6 @@ function stopSession(): void {
 
 async function render(): Promise<void> {
   const id = ++renderId;
-  const isInitialRender = firstRender;
-  firstRender = false;
 
   stopSession();
 
@@ -85,9 +78,7 @@ async function render(): Promise<void> {
     return;
   }
 
-  const session = createReaderSession(series, found.chapter, found.index, {
-    resume: isInitialRender || consumeResume(series.slug),
-  });
+  const session = createReaderSession(series, found.chapter, found.index);
 
   activeSession = session;
   mount(session.element);
